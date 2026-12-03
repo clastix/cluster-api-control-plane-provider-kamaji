@@ -135,7 +135,7 @@ jobs:
 
             kubectl apply -f .github/workflows/assets/targetcluster-workers.yaml
 
-            sleep 30 # sleep for 30sec to machine CR to be created
+            kubectl wait machine -l cluster.x-k8s.io/cluster-name=capi-quickstart --for=create --timeout=10m
 
             # wait for kubevirt pod and corresponding capi machine
             kubectl wait machine -l cluster.x-k8s.io/cluster-name=capi-quickstart --for=condition=InfrastructureReady --timeout=10m
@@ -153,6 +153,12 @@ jobs:
             kubectl get nodes
             kubectl apply -f https://docs.projectcalico.org/manifests/calico.yaml
 
-            sleep 30
+            kubectl wait nodes -l kubernetes.io/os=linux --for=create --for=condition=Ready --timeout=10m
             kubectl get pods -A
             kubectl wait nodes -l kubernetes.io/os=linux --for=condition=Ready
+
+      - name: "Install Chainsaw"
+        uses: kyverno/action-install-chainsaw@1223ef75bedeb59c4e7b5455463d4316e76dff01 # v0.2.15
+
+      - name: "Test control plane scaling, upgrade and deletion"
+        run: chainsaw test test/e2e
