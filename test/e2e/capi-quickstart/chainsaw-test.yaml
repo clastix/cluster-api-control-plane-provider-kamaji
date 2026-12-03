@@ -1,0 +1,191 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/kyverno/chainsaw/main/.schemas/json/test-chainsaw-v1alpha1.json
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: capi-quickstart
+spec:
+  # Runs on the capi-quickstart cluster that the E2E workflow deploys and
+  # checks before this test.
+  namespace: default
+  timeouts:
+    assert: 10m
+    delete: 10m
+    error: 10m
+    exec: 1m
+  clusters:
+    # Written by the workload-cluster step from the Cluster's kubeconfig Secret.
+    workload:
+      kubeconfig: workload.kubeconfig
+  steps:
+  - name: control-plane
+    try:
+    - assert:
+        resource:
+          apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+          kind: KamajiControlPlane
+          metadata:
+            name: capi-quickstart-kubevirt
+          status:
+            ready: true
+            (conditions[?type == 'KamajiControlPlaneIsReady']):
+            - status: 'True'
+    - assert:
+        resource:
+          apiVersion: kamaji.clastix.io/v1alpha1
+          kind: TenantControlPlane
+          metadata:
+            name: capi-quickstart-kubevirt
+          status:
+            kubernetesResources:
+              version:
+                version: v1.34.1
+                status: Ready
+    - assert:
+        resource:
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: capi-quickstart-kubeconfig
+            labels:
+              cluster.x-k8s.io/cluster-name: capi-quickstart
+          type: cluster.x-k8s.io/secret
+  - name: workload-cluster
+    try:
+    - script:
+        content: kubectl get secret capi-quickstart-kubeconfig -n $NAMESPACE -o jsonpath='{.data.value}' | base64 -d > workload.kubeconfig
+    - assert:
+        cluster: workload
+        resource:
+          apiVersion: v1
+          kind: Node
+          metadata:
+            labels:
+              kubernetes.io/os: linux
+          status:
+            (conditions[?type == 'Ready']):
+            - status: 'True'
+    - assert:
+        resource:
+          apiVersion: cluster.x-k8s.io/v1beta2
+          kind: Machine
+          metadata:
+            labels:
+              cluster.x-k8s.io/cluster-name: capi-quickstart
+          status:
+            (conditions[?type == 'NodeReady']):
+            - status: 'True'
+    catch:
+    - get:
+        cluster: workload
+        apiVersion: v1
+        kind: Node
+    - get:
+        cluster: workload
+        apiVersion: v1
+        kind: Pod
+        namespace: kube-system
+  - name: scale-control-plane
+    try:
+    - patch:
+        resource:
+          apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+          kind: KamajiControlPlane
+          metadata:
+            name: capi-quickstart-kubevirt
+          spec:
+            replicas: 2
+    - assert:
+        resource:
+          apiVersion: kamaji.clastix.io/v1alpha1
+          kind: TenantControlPlane
+          metadata:
+            name: capi-quickstart-kubevirt
+          status:
+            kubernetesResources:
+              version:
+                status: Ready
+              deployment:
+                readyReplicas: 2
+    - assert:
+        resource:
+          apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+          kind: KamajiControlPlane
+          metadata:
+            name: capi-quickstart-kubevirt
+          status:
+            ready: true
+            replicas: 2
+            readyReplicas: 2
+  - name: upgrade-control-plane
+    try:
+    - patch:
+        resource:
+          apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+          kind: KamajiControlPlane
+          metadata:
+            name: capi-quickstart-kubevirt
+          spec:
+            version: 1.34.2
+    - assert:
+        resource:
+          apiVersion: kamaji.clastix.io/v1alpha1
+          kind: TenantControlPlane
+          metadata:
+            name: capi-quickstart-kubevirt
+          status:
+            kubernetesResources:
+              version:
+                version: v1.34.2
+                status: Ready
+    - assert:
+        resource:
+          apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+          kind: KamajiControlPlane
+          metadata:
+            name: capi-quickstart-kubevirt
+          status:
+            version: v1.34.2
+            readyReplicas: 2
+    - script:
+        cluster: workload
+        timeout: 3m
+        # Kamaji reports the new version once the old API server pods are
+        # stopping, and the LoadBalancer can send connections to them for a
+        # few more seconds, so retry until the API server answers with it.
+        content: |
+          for i in $(seq 1 20); do
+            kubectl version --request-timeout=3s | grep -Fx 'Server Version: v1.34.2' && exit 0
+            sleep 3
+          done
+          kubectl version --request-timeout=3s
+          exit 1
+  - name: delete-cluster
+    try:
+    - delete:
+        ref:
+          apiVersion: cluster.x-k8s.io/v1beta2
+          kind: Cluster
+          name: capi-quickstart
+    - error:
+        resource:
+          apiVersion: kamaji.clastix.io/v1alpha1
+          kind: TenantControlPlane
+          metadata:
+            name: capi-quickstart-kubevirt
+  catch:
+  - describe:
+      apiVersion: cluster.x-k8s.io/v1beta2
+      kind: Cluster
+  - describe:
+      apiVersion: cluster.x-k8s.io/v1beta2
+      kind: Machine
+  - describe:
+      apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+      kind: KamajiControlPlane
+  - describe:
+      apiVersion: kamaji.clastix.io/v1alpha1
+      kind: TenantControlPlane
+  - podLogs:
+      namespace: kamaji-system
+      selector: control-plane=controller-manager
+  - events: {}

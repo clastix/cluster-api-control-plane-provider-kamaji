@@ -156,3 +156,9 @@ jobs:
             sleep 30
             kubectl get pods -A
             kubectl wait nodes -l kubernetes.io/os=linux --for=condition=Ready
+
+      - name: "Install Chainsaw"
+        uses: kyverno/action-install-chainsaw@1223ef75bedeb59c4e7b5455463d4316e76dff01 # v0.2.15
+
+      - name: "Test control plane scaling, upgrade and deletion"
+        run: chainsaw test test/e2e

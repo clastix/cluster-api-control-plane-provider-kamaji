@@ -19,3 +19,6 @@ bin/*
 
 # Tilt files.
 .tiltbuild
+
+# Workload cluster kubeconfig written by the e2e tests.
+test/e2e/**/workload.kubeconfig
