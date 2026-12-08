@@ -58,13 +58,7 @@ func (r *KamajiControlPlaneReconciler) handleDeletion(ctx context.Context, kcp v
 	var tcp kamajiv1alpha1.TenantControlPlane
 	tcp.Name, tcp.Namespace = externalclusterreference.GenerateRemoteTenantControlPlaneNames(kcp)
 
-	if tcpErr := remoteClient.Delete(ctx, &tcp); tcpErr != nil {
-		if errors.IsNotFound(tcpErr) {
-			log.Info("remote TenantControlPlane is already deleted")
-
-			return nil
-		}
-
+	if tcpErr := remoteClient.Delete(ctx, &tcp); tcpErr != nil && !errors.IsNotFound(tcpErr) {
 		log.Error(tcpErr, "cannot delete remote TenantControlPlane")
 
 		return tcpErr //nolint:wrapcheck
