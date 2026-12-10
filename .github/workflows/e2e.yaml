@@ -34,9 +34,12 @@ jobs:
         run: |
           kind load docker-image --name chart-testing docker.io/clastix/cluster-api-control-plane-provider-kamaji:$GITHUB_SHA
       - name: "Setup Kubevirt Infrastructure Stack"
+        env:
+          # authenticated GitHub API calls, the anonymous rate limit is shared by the runner's IP
+          GH_TOKEN: ${{ github.token }}
         run: |
           # Install Metal LB for exposing Kubevirt based Workload Cluster's Api server
-          METALLB_VER=$(curl "https://api.github.com/repos/metallb/metallb/releases/latest" | jq -r ".tag_name")
+          METALLB_VER=$(gh api repos/metallb/metallb/releases/latest --jq .tag_name)
           kubectl apply -f "https://raw.githubusercontent.com/metallb/metallb/${METALLB_VER}/config/manifests/metallb-native.yaml"
           kubectl wait pods -n metallb-system -l app=metallb,component=controller --for=condition=Ready --timeout=10m
           kubectl wait pods -n metallb-system -l app=metallb,component=speaker --for=condition=Ready --timeout=2m
@@ -61,7 +64,7 @@ jobs:
           EOF
 
           # get KubeVirt version
-          KV_VER=$(curl "https://api.github.com/repos/kubevirt/kubevirt/releases/latest" | jq -r ".tag_name")
+          KV_VER=$(gh api repos/kubevirt/kubevirt/releases/latest --jq .tag_name)
           # deploy required CRDs, server-side: since v1.10.0 the KubeVirt CRD is too large for the last-applied-configuration annotation
           kubectl apply --server-side -f "https://github.com/kubevirt/kubevirt/releases/download/${KV_VER}/kubevirt-operator.yaml"
           # deploy the KubeVirt custom resource
@@ -84,12 +87,14 @@ jobs:
         run: |
           helm repo add jetstack https://charts.jetstack.io
           helm repo update
+          # cert-manager must understand optionalOldSelf (Kubernetes >= 1.29) on CRD CEL rules: older cainjectors drop it
+          # on update, the API server rejects the CRD, and CAPI >= v1.15 conversion webhooks are left without a caBundle.
           helm install \
             cert-manager jetstack/cert-manager \
             --namespace cert-manager \
             --create-namespace \
-            --version v1.11.0 \
-            --set installCRDs=true \
+            --version v1.21.3 \
+            --set crds.enabled=true \
             --debug
 
           helm repo add clastix https://clastix.github.io/charts
