@@ -417,7 +417,14 @@ func (r *KamajiControlPlaneReconciler) SetupWithManager(ctx context.Context, mgr
 		return fmt.Errorf("%w: %s", ErrClientSetCreation, csErr.Error())
 	}
 
-	if _, rsErr := cs.Discovery().ServerResourcesForGroupVersion(kamajiv1alpha1.GroupVersion.String()); rsErr == nil {
+	_, rsErr := cs.Discovery().ServerResourcesForGroupVersion(kamajiv1alpha1.GroupVersion.String())
+	// The TenantControlPlane CRD may be missing here when using ExternalClusterReference:
+	// any other error must not leave the controller without the watch.
+	if rsErr != nil && !k8serrors.IsNotFound(rsErr) {
+		return fmt.Errorf("%w: %s", ErrTenantControlPlaneDiscovery, rsErr.Error())
+	}
+
+	if rsErr == nil {
 		ctrlBuilder = ctrlBuilder.Owns(&kamajiv1alpha1.TenantControlPlane{})
 	}
 
