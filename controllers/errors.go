@@ -12,4 +12,5 @@ var (
 	ErrUnprocessedControlPlaneEndpoint = errors.New("Control Plane Endpoint is not yet available since unprocessed by Kamaji") //nolint:staticcheck
 	ErrUpdate                          = errors.New("cannot update KamajiControlPlane resource")
 	ErrClientSetCreation               = errors.New("cannot create Kubernetes Client-set")
+	ErrTenantControlPlaneDiscovery     = errors.New("cannot discover the TenantControlPlane API")
 )
