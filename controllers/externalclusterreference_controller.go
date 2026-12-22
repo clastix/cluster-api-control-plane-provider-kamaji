@@ -92,6 +92,10 @@ func (r *ExternalClusterReferenceReconciler) Reconcile(ctx context.Context, req 
 			return ctrl.Result{}, cfgErr //nolint:wrapcheck
 		}
 
+		// The Secrets of a TenantControlPlane are read live: disable the client-side rate limiter, 5 QPS by default,
+		// as ctrl.GetConfig does for the management cluster.
+		cfg.QPS = -1
+
 		mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 			Scheme:  r.Client.Scheme(),
 			Metrics: server.Options{BindAddress: "0"},
@@ -99,6 +103,13 @@ func (r *ExternalClusterReferenceReconciler) Reconcile(ctx context.Context, req 
 				ByObject: map[client.Object]cache.ByObject{
 					// Reduce memory overhead by only caching watched resources.
 					&kamajiv1alpha1.TenantControlPlane{}: {},
+				},
+			},
+			Client: client.Options{
+				Cache: &client.CacheOptions{
+					// A cached read would start an informer for all the Secrets of the external cluster,
+					// although only the ones of a TenantControlPlane are needed, and by name.
+					DisableFor: []client.Object{&corev1.Secret{}},
 				},
 			},
 		})
