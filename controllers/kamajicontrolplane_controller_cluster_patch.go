@@ -266,7 +266,7 @@ func (r *KamajiControlPlaneReconciler) patchOpenStackCluster(ctx context.Context
 // OpenStackCluster API version resolved by the RESTMapper: starting from CAPO v0.15.0,
 // v1beta2 moved them from spec.apiServerFixedIP and spec.apiServerPort to spec.apiServer.
 func setOpenStackClusterAPIServer(osc *unstructured.Unstructured, endpoint string, port int64) error {
-	fixedIPFields, portFields := []string{"spec", "apiServerFixedIP"}, []string{"spec", "apiServerPort"}
+	fixedIPFields, portFields := []string{"spec", "apiServerFixedIP"}, []string{"spec", "apiServerPort"} //nolint:goconst
 
 	if osc.GroupVersionKind().Version == "v1beta2" {
 		fixedIPFields, portFields = []string{"spec", "apiServer", "fixedIP"}, []string{"spec", "apiServer", "port"}

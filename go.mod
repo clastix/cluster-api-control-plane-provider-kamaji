@@ -1,6 +1,6 @@
 module github.com/clastix/cluster-api-control-plane-provider-kamaji
 
-go 1.26.7
+go 1.27.5
 
 require (
 	github.com/clastix/kamaji v1.0.1-0.20260912081835-0ac808bf990a
