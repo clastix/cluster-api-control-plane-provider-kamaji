@@ -49,7 +49,6 @@ func (r *ExternalClusterReferenceReconciler) Reconcile(ctx context.Context, req 
 
 		return ctrl.Result{}, err //nolint:wrapcheck
 	}
-	//nolint:prealloc
 	var keys []string
 
 	for _, key := range externalclusterreference.GenerateKeyNameFromSecret(&secret) {
