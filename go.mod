@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/clastix/kamaji v1.0.1-0.20260912081835-0ac808bf990a
 	github.com/onsi/ginkgo/v2 v2.39.1
-	github.com/onsi/gomega v1.47.0
+	github.com/onsi/gomega v1.47.2
 	github.com/pkg/errors v0.9.1
 	github.com/spf13/pflag v1.1.0
 	k8s.io/api v0.37.1
