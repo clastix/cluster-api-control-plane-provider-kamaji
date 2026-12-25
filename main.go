@@ -133,6 +133,7 @@ func main() {
 
 			return client.New(config, options)
 		},
+		Cache:                  controllers.ManagerCacheOptions(),
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
 		LeaderElectionID:       "kamaji.controlplane.cluster.x-k8s.io",
